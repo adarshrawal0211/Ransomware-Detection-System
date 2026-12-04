@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ransomware Detection System</title>
+
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='style.css') }}"
+    >
+</head>
+
+<body>
+
+<header class="topbar">
+    <div>
+        <h1>Ransomware Detection System</h1>
+        <p>Rule-based file monitoring and risk assessment prototype</p>
+    </div>
+
+    <span id="badge" class="badge stopped">STOPPED</span>
+</header>
+
+<main>
+
+    <div id="message" class="message hidden" role="status"></div>
+
+    <section class="panel">
+
+        <h2>Monitoring control</h2>
+
+        <p class="muted">
+            The built-in test_files folder is included automatically.
+            Add only folders you are permitted to monitor.
+            Avoid system folders and the project folder.
+        </p>
+
+        <div class="actions">
+            <button onclick="action('/api/monitor/start')">
+                Start monitoring
+            </button>
+
+            <button
+                class="secondary"
+                onclick="action('/api/monitor/stop')"
+            >
+                Stop monitoring
+            </button>
+        </div>
+
+        <div class="folder-add">
+            <input
+                id="folderInput"
+                type="text"
+                placeholder="Enter an existing folder path"
+            >
+
+            <button onclick="addFolder()">Add folder</button>
+        </div>
+
+        <div id="folderList" class="folder-list"></div>
+
+        <p class="muted">
+            Monitoring runs only while this application is running
+            and monitoring has been started.
+        </p>
+
+    </section>
+
+
+    <section class="stats-grid">
+
+        <article class="stat">
+            <span>Total incidents</span>
+            <strong id="total">0</strong>
+        </article>
+
+        <article class="stat">
+            <span>Open</span>
+            <strong id="open">0</strong>
+        </article>
+
+        <article class="stat">
+            <span>Acknowledged</span>
+            <strong id="acknowledged">0</strong>
+        </article>
+
+        <article class="stat">
+            <span>Resolved</span>
+            <strong id="resolved">0</strong>
+        </article>
+
+    </section>
+
+
+    <section class="panel">
+
+        <h2>Current risk assessment</h2>
+
+        <div class="risk-line">
+            <strong id="risk" class="risk-low">LOW</strong>
+
+            <span>
+                Risk score:
+                <b id="score">0</b>/100
+            </span>
+        </div>
+
+        <div class="progress">
+            <div id="bar"></div>
+        </div>
+
+        <h3>Detection reasons</h3>
+
+        <ul id="reasons">
+            <li>No suspicious activity detected.</li>
+        </ul>
+
+        <p class="muted">
+            Last activity:
+            <span id="last">No activity detected</span>
+        </p>
+
+        <p class="muted">
+            Risk is based on file activity patterns and indicators.
+            It is not proof that a file is malicious.
+        </p>
+
+    </section>
+
+
+    <section class="panel">
+
+        <h2>Manual folder scan</h2>
+
+        <p class="muted">
+            Scans existing files in the selected folder.
+            It checks suspicious extensions and samples file content
+            for entropy. Files over the configured size limit,
+            symlinks and inaccessible files are skipped.
+        </p>
+
+        <div class="folder-add">
+            <input
+                id="scanPath"
+                type="text"
+                placeholder="Enter an existing folder path to scan"
+            >
+
+            <button onclick="scanFolder()">Scan folder</button>
+        </div>
+
+        <p id="scanSummary" class="muted">
+            No scan performed yet.
+        </p>
+
+        <h3>Scan history</h3>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Folder</th>
+                        <th>Files scanned</th>
+                        <th>Findings</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+
+                <tbody id="scanRows"></tbody>
+            </table>
+        </div>
+
+        <h3>Recent scan findings</h3>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Finding</th>
+                        <th>File</th>
+                        <th>Details</th>
+                        <th>Entropy</th>
+                    </tr>
+                </thead>
+
+                <tbody id="findingRows"></tbody>
+            </table>
+        </div>
+
+    </section>
+
+
+    <section class="panel">
+
+        <h2>Safe demonstration tools</h2>
+
+        <p class="muted">
+            These controls operate only on harmless demonstration
+            text files registered by this application.
+            Quarantine is manual and limited to those registered
+            demo files.
+        </p>
+
+        <div class="actions">
+
+            <button onclick="action('/api/demo')">
+                Generate demo files
+            </button>
+
+            <button
+                class="warning"
+                onclick="action('/api/quarantine')"
+            >
+                Quarantine demo files
+            </button>
+
+            <button
+                class="secondary"
+                onclick="action('/api/restore')"
+            >
+                Restore demo files
+            </button>
+
+            <button
+                class="danger"
+                onclick="action('/api/cleanup')"
+            >
+                Clean up demo and decoy files
+            </button>
+
+            <button
+                class="secondary"
+                onclick="action('/api/decoy/create')"
+            >
+                Create decoy file
+            </button>
+
+        </div>
+
+    </section>
+
+
+    <section class="panel">
+
+        <div class="section-head">
+            <h2>Incident history</h2>
+            <a href="/api/export">Export CSV</a>
+        </div>
+
+        <div class="table-wrap">
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Time</th>
+                        <th>Risk</th>
+                        <th>Score</th>
+                        <th>Details</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+
+                <tbody id="incidentRows"></tbody>
+            </table>
+
+        </div>
+
+    </section>
+
+
+    <section class="panel">
+
+        <h2>Recent file activity</h2>
+
+        <div class="table-wrap">
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Time</th>
+                        <th>Event</th>
+                        <th>File path</th>
+                    </tr>
+                </thead>
+
+                <tbody id="activityRows"></tbody>
+            </table>
+
+        </div>
+
+    </section>
+
+
+    <section class="panel note">
+
+        <h2>Project limitations</h2>
+
+        <ul>
+            <li>
+                This is an educational, rule-based prototype,
+                not a commercial antivirus product.
+            </li>
+
+            <li>
+                High entropy, suspicious extensions and rapid
+                file activity are indicators, not proof of ransomware.
+            </li>
+
+            <li>
+                Entropy alone cannot reliably distinguish encrypted
+                malware files from legitimate compressed or
+                random-looking files.
+            </li>
+
+            <li>
+                The system does not identify malware families,
+                terminate processes or automatically stop encryption.
+            </li>
+
+            <li>
+                Quarantine is a manual demonstration feature restricted
+                to files generated and registered by this application.
+            </li>
+
+            <li>
+                Manual scanning and live monitoring are different:
+                scanning checks files already present, while monitoring
+                observes file-system events after it is started.
+            </li>
+        </ul>
+
+    </section>
+
+</main>
+
+<footer>
+    Ransomware Detection System · Local dashboard
+</footer>
+
+
+<script>
+
+const $ = id => document.getElementById(id);
+
+
+async function api(url, options = {}) {
+
+    const response = await fetch(url, {
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        ...options
+    });
+
+    let data;
+
+    try {
+        data = await response.json();
+    } catch (_) {
+        throw new Error(
+            'The server returned an unexpected response.'
+        );
+    }
+
+    if (!response.ok || data.success === false) {
+        throw new Error(
+            data.message || 'The request failed.'
+        );
+    }
+
+    return data;
+}
+
+
+function escapeHtml(value) {
+
+    return String(value ?? '').replace(/[&<>"']/g, char => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+    }[char]));
+
+}
+
+
+function showMessage(text, isError = false) {
+
+    $('message').textContent = text;
+
+    $('message').className =
+        'message' + (isError ? ' error' : '');
+
+}
+
+
+async function action(url) {
+
+    try {
+
+        const data = await api(url, {
+            method: 'POST',
+            body: '{}'
+        });
+
+        showMessage(data.message || 'Operation completed.');
+
+        await refresh();
+        await loadScans();
+
+    } catch (error) {
+
+        showMessage(error.message, true);
+
+    }
+
+}
+
+
+async function addFolder() {
+
+    const path = $('folderInput').value.trim();
+
+    if (!path) {
+        showMessage('Enter a folder path.', true);
+        return;
+    }
+
+    try {
+
+        const data = await api('/api/folders', {
+            method: 'POST',
+            body: JSON.stringify({ path })
+        });
+
+        $('folderInput').value = '';
+
+        showMessage(data.message);
+
+        await refresh();
+
+    } catch (error) {
+
+        showMessage(error.message, true);
+
+    }
+
+}
+
+
+async function removeFolder(path) {
+
+    if (!confirm(
+        'Remove this folder from the monitoring list?'
+    )) {
+        return;
+    }
+
+    try {
+
+        const data = await api('/api/folders', {
+            method: 'DELETE',
+            body: JSON.stringify({ path })
+        });
+
+        showMessage(data.message);
+
+        await refresh();
+
+    } catch (error) {
+
+        showMessage(error.message, true);
+
+    }
+
+}
+
+
+async function scanFolder() {
+
+    const path = $('scanPath').value.trim();
+
+    if (!path) {
+        showMessage('Enter a folder path to scan.', true);
+        return;
+    }
+
+    $('scanSummary').textContent = 'Scanning…';
+
+    try {
+
+        const data = await api('/api/scan', {
+            method: 'POST',
+            body: JSON.stringify({ path })
+        });
+
+        $('scanSummary').textContent = data.message;
+
+        await loadScans();
+
+        showMessage(data.message);
+
+    } catch (error) {
+
+        $('scanSummary').textContent = error.message;
+
+        showMessage(error.message, true);
+
+    }
+
+}
+
+
+async function changeStatus(id, status) {
+
+    try {
+
+        const data = await api(
+            `/api/incidents/${id}/status`,
+            {
+                method: 'POST',
+                body: JSON.stringify({ status })
+            }
+        );
+
+        showMessage(data.message);
+
+        await refresh();
+
+    } catch (error) {
+
+        showMessage(error.message, true);
+
+    }
+
+}
+
+
+async function loadFolders() {
+
+    const rows = await api('/api/folders');
+
+    $('folderList').innerHTML = rows.map(row =>
+
+        `<div class="folder-row">
+            <span>${escapeHtml(row.path)}</span>
+            <button
+                class="small danger"
+                data-remove-folder="${escapeHtml(row.path)}"
+            >
+                Remove
+            </button>
+        </div>`
+
+    ).join('') || '<p class="muted">No folders are configured.</p>';
+
+
+    $('folderList')
+        .querySelectorAll('[data-remove-folder]')
+        .forEach(button => {
+
+            button.addEventListener('click', () => {
+                removeFolder(button.dataset.removeFolder);
+            });
+
+        });
+
+}
+
+
+async function loadScans() {
+
+    const data = await api('/api/scans');
+
+    $('scanRows').innerHTML = data.runs.map(row =>
+
+        `<tr>
+            <td>${row.id}</td>
+            <td>${escapeHtml(row.folder_path)}</td>
+            <td>${row.files_scanned}</td>
+            <td>${row.findings_count}</td>
+            <td>${escapeHtml(row.status)}</td>
+        </tr>`
+
+    ).join('') || '<tr><td colspan="5">No scans yet.</td></tr>';
+
+
+    $('findingRows').innerHTML = data.findings.map(row =>
+
+        `<tr>
+            <td>${escapeHtml(row.finding_type)}</td>
+            <td>${escapeHtml(row.file_path)}</td>
+            <td>${escapeHtml(row.details)}</td>
+            <td>${row.entropy == null ? '—' : row.entropy}</td>
+        </tr>`
+
+    ).join('') || '<tr><td colspan="4">No findings.</td></tr>';
+
+}
+
+
+async function refresh() {
+
+    try {
+
+        const [
+            status,
+            stats,
+            incidents,
+            activity
+        ] = await Promise.all([
+
+            api('/api/status'),
+            api('/api/statistics'),
+            api('/api/incidents'),
+            api('/api/activity')
+
+        ]);
+
+
+        $('badge').textContent =
+            status.running ? 'MONITORING' : 'STOPPED';
+
+        $('badge').className =
+            'badge ' + (status.running ? 'running' : 'stopped');
+
+
+        $('risk').textContent = status.risk;
+
+        $('risk').className =
+            'risk-' + status.risk.toLowerCase();
+
+
+        $('score').textContent = status.score;
+
+        $('bar').style.width = status.score + '%';
+
+
+        $('reasons').innerHTML = status.reasons.length
+
+            ? status.reasons.map(reason =>
+                `<li>${escapeHtml(reason)}</li>`
+              ).join('')
+
+            : '<li>No suspicious activity detected in the current monitoring window.</li>';
+
+
+        $('last').textContent = status.last_activity;
+
+
+        for (const key of [
+            'total',
+            'open',
+            'acknowledged',
+            'resolved'
+        ]) {
+
+            $(key).textContent = stats[key] ?? 0;
+
+        }
+
+
+        $('incidentRows').innerHTML = incidents.map(row => {
+
+            const acknowledge = row.status === 'Open'
+
+                ? `<button
+                    class="small"
+                    data-ack="${row.id}"
+                  >
+                    Acknowledge
+                  </button>`
+
+                : '';
+
+
+            const resolve = row.status !== 'Resolved'
+
+                ? `<button
+                    class="small secondary"
+                    data-resolve="${row.id}"
+                  >
+                    Resolve
+                  </button>`
+
+                : '';
+
+
+            return `<tr>
+                <td>${row.id}</td>
+                <td>${escapeHtml(row.timestamp)}</td>
+                <td>${escapeHtml(row.risk_level)}</td>
+                <td>${row.score}</td>
+                <td>${escapeHtml(row.details)}</td>
+                <td>${escapeHtml(row.status)}</td>
+                <td>${acknowledge} ${resolve}</td>
+            </tr>`;
+
+        }).join('') ||
+            '<tr><td colspan="7">No incidents recorded.</td></tr>';
+
+
+        $('incidentRows')
+            .querySelectorAll('[data-ack]')
+            .forEach(button => {
+
+                button.addEventListener('click', () => {
+
+                    changeStatus(
+                        button.dataset.ack,
+                        'Acknowledged'
+                    );
+
+                });
+
+            });
+
+
+        $('incidentRows')
+            .querySelectorAll('[data-resolve]')
+            .forEach(button => {
+
+                button.addEventListener('click', () => {
+
+                    changeStatus(
+                        button.dataset.resolve,
+                        'Resolved'
+                    );
+
+                });
+
+            });
+
+
+        $('activityRows').innerHTML = activity.map(row =>
+
+            `<tr>
+                <td>${escapeHtml(row.timestamp)}</td>
+                <td>${escapeHtml(row.event_type)}</td>
+                <td>${escapeHtml(row.file_path)}</td>
+            </tr>`
+
+        ).join('') ||
+            '<tr><td colspan="3">No recent file activity.</td></tr>';
+
+
+        await loadFolders();
+
+    } catch (error) {
+
+        console.error(
+            'Dashboard refresh failed:',
+            error
+        );
+
+    }
+
+}
+
+
+refresh();
+
+loadScans().catch(error =>
+    console.error('Scan history failed:', error)
+);
+
+setInterval(refresh, 2500);
+
+setInterval(
+    () => loadScans().catch(console.error),
+    6000
+);
+
+</script>
+
+</body>
+</html>
